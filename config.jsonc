@@ -75,13 +75,6 @@
     "record": true,
     // how many raids are kept: the oldest are deleted beyond this
     "keep": 30,
-    // with COMET: what each bot chose and why, for the replay's Why tab (a few percent more per raid). false: not recorded
-    "comet": true,
-    // true: all of what COMET says, its settings and its reports of the whole raid too, for its debug views
-    // (several times the size)
-    "cometDebug": false,
-    // the most COMET's decisions may take for one raid (MB): the rest of that raid's are left out
-    "cometMb": 100,
     // What a raid's replay may show, kind by kind, as "markers" above says for the live map. A kind the live map keeps
     // off can still be recorded here: a raid with one in it opens on the History tab only once it's over, so nobody
     // sees what the live map hides while the raid goes on. false: that kind isn't recorded.

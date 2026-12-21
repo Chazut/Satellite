@@ -74,9 +74,6 @@ public partial class LiveMapRoute
         public long ThingsAt;
         // the raid's containers, where each stands (see Session.Spots): written once, as {"t":"pl","d":{...}}
         public bool SpotsKept;
-        // the recording's ms less the plugin's raid clock ("clk"), as of its latest full report: COMET's decisions
-        // come on the raid's clock (see CometRecord); long.MinValue until one has said
-        public long ClockLag = long.MinValue;
         // how it ended for the player ("Survived", "Killed", "Runner"..), and by which extract
         public string Exit = "";
         public string ExitName = "";
@@ -570,10 +567,6 @@ public partial class LiveMapRoute
             }
 
             now.Tally.Take(root);
-            if (root.TryGetProperty("clk", out var clock) && clock.TryGetInt64(out var clk))
-            {
-                now.ClockLag = Now - now.BeganTick - clk;
-            }
 
             if (root.TryGetProperty("go", out var go) && go.ValueKind == JsonValueKind.Number && go.GetInt32() == 0)
             {
@@ -747,10 +740,7 @@ public partial class LiveMapRoute
             }
 
             to.LastTick = Now;
-            to.Out.Write(to.LastTick - to.BeganTick);
-            to.Out.Write('\t');
-            to.Out.Write(report);
-            to.Out.Write('\n');
+            ReplayFile.Append(to.Out, to.LastTick - to.BeganTick, report);
         }
     }
 
@@ -866,40 +856,18 @@ public partial class LiveMapRoute
                 {
                     File.Delete(rec);
                     File.Delete(Path.Combine(HistoryFolder, of.Id + ".json"));
-                    var comet = _cometFiles.GetOrAdd(of.Id, _ => new CometFile());
-                    lock (comet.Lock)
-                    {
-                        File.Delete(Path.Combine(HistoryFolder, of.Id + ".comet.gz"));
-                    }
-
-                    _cometFiles.TryRemove(of.Id, out _);
                     return;
                 }
 
                 SaveAbout(of, false);
-                Pack(rec);
+                ReplayFile.Pack(rec);
                 Trim();
-                // COMET's decisions, packed as one once the last of them are in (they can come a while after the raid)
-                _ = Task.Delay(CometLate).ContinueWith(_ => PackComet(of.Id), TaskScheduler.Default);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 logger.Warning($"[Satellite] Couldn't finish the recording of raid {of.Id}: {ex.Message}");
             }
         });
-    }
-
-    private static void Pack(string rec)
-    {
-        var part = rec + ".gz.part";
-        using (var from = File.OpenRead(rec))
-        using (var to = new GZipStream(File.Create(part), CompressionLevel.Optimal))
-        {
-            from.CopyTo(to);
-        }
-
-        File.Move(part, rec + ".gz", true);
-        File.Delete(rec);
     }
 
     // What's kept, as set on the raid history page (history/keep.json), else config.jsonc's history.keep:
@@ -1081,8 +1049,6 @@ public partial class LiveMapRoute
         {
             File.Delete(Path.Combine(HistoryFolder, id + end));
         }
-
-        _cometFiles.TryRemove(id, out _);
     }
 
     // raids not heard from in a while (the game was closed, or its server lost): over. One still loading (it hasn't
@@ -1126,7 +1092,7 @@ public partial class LiveMapRoute
 
                 known.Remove("live");
                 File.WriteAllText(about, known.ToJsonString());
-                Pack(rec);
+                ReplayFile.Pack(rec);
             }
 
             foreach (var part in Directory.GetFiles(HistoryFolder, "*.part"))
@@ -1399,7 +1365,6 @@ public partial class LiveMapRoute
                     from.CopyTo(to);
                 }
 
-                // COMET's decisions, packed already
                 var comet = Path.Combine(HistoryFolder, id + ".comet.gz");
                 if (File.Exists(comet))
                 {

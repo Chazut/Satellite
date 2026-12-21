@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The live map and replays show SAIN combat tactics, including quick peeks, squad roles, reasons for a push and magazine recovery.
+- A bot's first aid, surgery and stim use stay visible while it follows a patrol objective.
+- Ghost hearing groups ORBIT bots by the sound they heard. Blue arcs show the listeners and green arrows show who decided to investigate.
+- New recordings get tactical events from SAIN on the AI host. Satellite no longer captures standalone COMET events. Existing COMET recordings and their debug reports remain readable.
+
 ## 1.1.1
 
 - A replay's timeline pressed or dragged: every marker is at once where the recording has it at that moment. Markers no longer glide, or jump, there from where they were before.
